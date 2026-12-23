@@ -1,0 +1,89 @@
+{
+  "name": "Pitlane - Enquiry Completed Notification (optional)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pitlane/enquiry-notify",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "notify-webhook",
+      "name": "Webhook - Enquiry Completed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Pitlane Webhook Secret"
+        }
+      },
+      "webhookId": "pitlane-enquiry-notify"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body=$json.body??$json;const r=body.report??{};const p=r.normalized_preferences??{};\nreturn [{json:{event:body.event??'enquiry_completed',request_id:r.request_id,customer_name:p.customer_name,preferred_make:p.preferred_make,body_type:p.body_type,budget_aed:p.budget_aed,purchase_timeline:p.purchase_timeline,priority:r.priority,shortlist_count:Array.isArray(r.shortlist)?r.shortlist.length:0,advisor_brief:r.advisor_brief,completed_at:r.completed_at}}];"
+      },
+      "id": "notify-shape",
+      "name": "Code - Shape Notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ok:true,received:true,request_id:$json.request_id}) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "notify-respond",
+      "name": "Respond - Received",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Enquiry Completed": {
+      "main": [
+        [
+          {
+            "node": "Code - Shape Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Shape Notification": {
+      "main": [
+        [
+          {
+            "node": "Respond - Received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

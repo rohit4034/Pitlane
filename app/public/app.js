@@ -31,7 +31,7 @@ $('reset').addEventListener('click',clearLookup);
 $('lookup').onclick=async()=>{
  const make=form.elements.preferred_make.value.trim(),sequence=++lookupSequence;
  if(!make){$('lookup-status').textContent='Select a preferred make first, such as BMW.';return;}
- $('lookup').disabled=true;$('lookup-models').replaceChildren();$('lookup-status').textContent='Looking up '+make+' models through n8n…';
+ $('lookup').disabled=true;$('lookup-models').replaceChildren();$('lookup-status').textContent='Looking up '+make+' models…';
  try{const r=await fetch('/api/vehicle-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({make}),signal:AbortSignal.timeout(25000)});const data=await r.json();if(sequence!==lookupSequence)return;if(!r.ok||!data.ok)throw new Error(data.error||'Reference lookup unavailable. You can still build your shortlist.');
  $('lookup-status').textContent=data.models.length?`${data.models.length} ${data.make} reference models from NHTSA vPIC. Not a list of available stock.`:'No reference models found for this make. You can still build your inventory shortlist.';
  for(const model of data.models){const span=document.createElement('span');span.textContent=model;$('lookup-models').append(span);}

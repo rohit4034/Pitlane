@@ -4,6 +4,30 @@ No video is required for Task 3. Workflow exports are in `n8n/`; database setup 
 
 Pitlane turns a car enquiry into a ranked vehicle shortlist and an advisor brief. An authenticated n8n webhook fetches advertised Dubai listing snapshots from Neon Postgres, filters cars within budget, and saves a report before returning it. It is independent of the other assignment projects.
 
+## Enquiry flow (native, n8n optional) — Dec 2026
+
+Live enquiry submission is **native to Pitlane** and no longer depends on
+hosted n8n (which still runs the old paused-Supabase workflows).
+`POST /api/enquiries` (`app/enquiry.mjs`) replicates the former n8n workflow
+exactly: validate/normalize → `claim_enquiry` (idempotent lease; replay
+returns the saved report, 202 while processing, 409 on ID reuse with
+different data) → match active OpenSooq listings + available inventory
+within budget (make = 2 points, body type = 1, then price, mileage, stock
+number; top 3) → `finalize_enquiry` → report returned immediately and shown
+in the UI. Basic per-IP rate limiting (10/min) applies; failures are logged
+to `workflow_errors`. The NHTSA model lookup is also native now.
+
+**Optional n8n notification:** set `N8N_WEBHOOK_URL` (and optionally
+`N8N_WEBHOOK_SECRET`, sent as `X-Pitlane-Webhook-Secret`) in Vercel env and
+Pitlane POSTs `{event:"enquiry_completed", report}` after saving — use it
+for email/CRM follow-ups. Submission succeeds even if n8n is down. To use
+it: import `n8n/pitlane-enquiry-notify.json` into hosted n8n, bind a Header
+Auth credential named `Pitlane Webhook Secret` (header
+`X-Pitlane-Webhook-Secret`, value = your `N8N_WEBHOOK_SECRET`), publish,
+then set the two env vars in Vercel and redeploy. The older
+`pitlane-enquiry.json` / `pitlane-errors.json` / `pitlane-vehicle-lookup.json`
+workflows are historical and no longer needed for the live app.
+
 ## Current Dubai demo and hosting status
 
 Vercel UI: https://pitlane-plum.vercel.app — deployed and reachable. Production enquiry, persisted-report replay, and live NHTSA lookup were verified on 21 September 2026. Hosted n8n: https://rkportfolio.app.n8n.cloud.
@@ -12,9 +36,9 @@ The active shortlist now reads `market_listings` in Neon Postgres (migrated Dec 
 
 Run `npm run seed:neon` (with `DATABASE_URL` set) to apply `db/001_schema.sql`, seed inventory, import the 50 listings and 3 demo reports; `npm run import:dubai` re-imports listings only. Original synthetic inventory remains in its separate table for historical tests; the active workflow uses only the imported market table. Browse **Dubai cars** to see persisted records and source links. Evidence: `evidence/dubai-import.json`, `evidence/dubai-catalog.png`, and `evidence/dubai-shortlist.json`.
 
-Vercel serves `app/public` and the four `api/` functions. Configure `DATABASE_URL` (Neon connection string) as a server environment variable. For workflow execution, also set `PITLANE_WEBHOOK_URL` to the hosted n8n production enquiry webhook and `PITLANE_WEBHOOK_SECRET` to the matching Header Auth credential value. Never use localhost as the deployed webhook URL. The catalog works independently; an unconfigured hosted workflow returns a clear setup message.
+Vercel serves `app/public` and the four `api/` functions. Configure `DATABASE_URL` (Neon connection string) as a server environment variable. Enquiries run natively against Neon; optionally set `N8N_WEBHOOK_URL`/`N8N_WEBHOOK_SECRET` for post-report notifications (see above).
 
-On hosted n8n, re-import the error and enquiry JSON files from `n8n/` (they now use Postgres nodes instead of Supabase REST). Create a Postgres credential named `Pitlane Neon` from the Neon connection details (host, database, user, password, SSL required), rebind it on the Postgres nodes plus the webhook Header Auth credential, choose the imported error workflow in settings, and publish both webhook workflows. Until this re-import is done on the hosted n8n, live enquiries still call the old paused Supabase project; catalog and saved reports already read Neon. Vercel does not host the n8n process itself.
+Hosted n8n is optional notify-only now; the old Supabase workflows there are not called by the live app.
 
 ## Advisor app
 
