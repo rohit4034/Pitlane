@@ -18,7 +18,8 @@
     "test:app": "node scripts/verify-app.mjs",
     "test:vpic": "node --env-file=.env scripts/verify-vpic.mjs",
     "import:dubai": "node --env-file=.env scripts/import-dubai-snapshot.mjs",
-    "seed:neon": "node --env-file=.env scripts/seed-neon.mjs"
+    "seed:neon": "node --env-file=.env scripts/seed-neon.mjs",
+    "sync:listings": "node scripts/sync-listings.mjs"
   },
   "devDependencies": {
     "supabase": "latest"

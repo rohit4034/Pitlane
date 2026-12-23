@@ -21,8 +21,9 @@ export default async function handler(req,res){
    const data=await upstream.json();return reply(res,upstream.status,data);
   }
   if(req.method==='GET'&&url.pathname==='/api/cars'){
-   const rows=await sql.query("select id,stock_number,make,model,body_type,model_year,mileage_km,asking_price_aed::float8 as asking_price_aed,status,source,source_url,source_observed_at,location,regional_specs,body_type_source,updated_at from public.market_listings where status='advertised' and asking_price_aed>0 order by asking_price_aed asc limit 100");
-   return reply(res,200,{cars:rows,mode:'demo_snapshot'});
+   const rows=await sql.query("select id,stock_number,make,model,body_type,model_year,mileage_km,asking_price_aed::float8 as asking_price_aed,previous_price_aed::float8 as previous_price_aed,status,source,source_url,title,image_url,source_observed_at,first_seen_at,last_seen_at,location,regional_specs,body_type_source,updated_at from public.market_listings where status='active' and asking_price_aed>0 order by last_seen_at desc nulls last, asking_price_aed asc limit 200");
+   const synced=rows.reduce((max,r)=>r.last_seen_at&&(!max||r.last_seen_at>max)?r.last_seen_at:max,null);
+   return reply(res,200,{cars:rows,mode:'live_sync',synced_at:synced});
   }
   if(req.method==='GET'&&url.pathname==='/api/reports'){
    const rows=await sql.query('select request_id,normalized_preferences,shortlist,priority,reasons,advisor_brief,fetched_at,completed_at from public.enquiry_reports order by completed_at desc limit 50');

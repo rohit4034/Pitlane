@@ -117,3 +117,20 @@ See [task3.md](task3.md) for the assignment checklist and [task3-plan.md](task3-
 Dataset expanded to 50 unique source-linked listings on 20 September 2026. Prices and mileage were extracted from public search-result pages; some responses were cached, so this is not current-availability verification. See `evidence/dubai-50-verification.json` for the deployed catalog count. Scheduled fetching remains pending a reliable automated source.
 
 The preferred-make selector is populated from the persisted Dubai catalog, so every offered make has listings. Historical reports requesting an absent make display an explicit notice and label other-make cars as alternatives.
+
+## Live listings sync (free, daily)
+
+Market listings are refreshed daily from OpenSooq Dubai public search pages
+(Dubizzle/YallaMotor refuse datacenter traffic with HTTP 403) by
+`scripts/sync-listings.mjs`, run by `.github/workflows/sync-listings.yml`
+(daily 03:17 UTC + manual dispatch). It upserts the newest ~230 Dubai
+listings into Neon, tracks price changes (`previous_price_aed`), and marks
+listings unseen in 2 consecutive successful syncs as `closed` so they
+disappear from `/api/cars`. A failed sync leaves existing data untouched and
+opens a `sync-failure` issue.
+
+One-time setup: add the Neon connection string as the GitHub Actions repo
+secret `DATABASE_URL` (Settings > Secrets and variables > Actions). The same
+value already exists in Vercel env. Run manually anytime:
+`DATABASE_URL=... npm run sync:listings` (add `-- --regen-demo` to rebuild
+the demo enquiry reports from fresh listings).
