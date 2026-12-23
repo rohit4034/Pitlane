@@ -122,15 +122,16 @@ The preferred-make selector is populated from the persisted Dubai catalog, so ev
 
 Market listings are refreshed daily from OpenSooq Dubai public search pages
 (Dubizzle/YallaMotor refuse datacenter traffic with HTTP 403) by
-`scripts/sync-listings.mjs`, run by `.github/workflows/sync-listings.yml`
-(daily 03:17 UTC + manual dispatch). It upserts the newest ~230 Dubai
+`scripts/sync-listings.mjs`, run daily at 03:17 UTC by Vercel Cron hitting
+the CRON_SECRET-protected `/api/sync-listings` endpoint (a GitHub Actions
+workflow is also in `.github/workflows/sync-listings.yml` as an alternative;
+it needs the `DATABASE_URL` repo secret). It upserts the newest ~230 Dubai
 listings into Neon, tracks price changes (`previous_price_aed`), and marks
 listings unseen in 2 consecutive successful syncs as `closed` so they
 disappear from `/api/cars`. A failed sync leaves existing data untouched and
 opens a `sync-failure` issue.
 
-One-time setup: add the Neon connection string as the GitHub Actions repo
-secret `DATABASE_URL` (Settings > Secrets and variables > Actions). The same
-value already exists in Vercel env. Run manually anytime:
+Setup: `CRON_SECRET` must exist in Vercel env (Vercel Cron sends it as a
+Bearer token). Run manually anytime:
 `DATABASE_URL=... npm run sync:listings` (add `-- --regen-demo` to rebuild
 the demo enquiry reports from fresh listings).

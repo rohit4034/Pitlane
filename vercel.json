@@ -6,5 +6,11 @@
     "api/*.mjs": {
       "maxDuration": 120
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/sync-listings",
+      "schedule": "17 3 * * *"
+    }
+  ]
 }

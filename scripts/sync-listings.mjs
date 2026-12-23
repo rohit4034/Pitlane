@@ -19,9 +19,7 @@
 import {readFile} from 'node:fs/promises';
 import {neon} from '@neondatabase/serverless';
 
-const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) throw new Error('Set DATABASE_URL');
-const sql = neon(DATABASE_URL);
+let sql; // set by runSync() / CLI entry
 const SOURCE = 'OpenSooq';
 const PAGES = Number((process.argv.find(a => a.startsWith('--pages=')) || '--pages=8').split('=')[1]);
 const REGEN_DEMO = process.argv.includes('--regen-demo');
@@ -124,21 +122,24 @@ function statements(text) {
   return out;
 }
 
-async function main() {
+export async function runSync(databaseUrl, {pages = PAGES, regenDemo = REGEN_DEMO} = {}) {
+  sql = neon(databaseUrl);
   // Apply migration (idempotent).
-  for (const stmt of statements(await readFile(new URL('../db/003_live_sync.sql', import.meta.url), 'utf8'))) {
-    await sql.query(stmt);
-  }
+  try {
+    for (const stmt of statements(await readFile(new URL('../db/003_live_sync.sql', import.meta.url), 'utf8'))) {
+      await sql.query(stmt);
+    }
+  } catch (e) { if (e.code !== 'ENOENT') throw e; /* schema already applied; file not bundled in serverless */ }
 
   const [{id: runId}] = await sql.query(
     `insert into public.sync_runs (source) values ($1) returning id`, [SOURCE]);
   try {
     const seen = new Map();
-    for (let page = 1; page <= PAGES; page++) {
+    for (let page = 1; page <= pages; page++) {
       const listings = parsePage(await fetchPage(page));
       for (const l of listings) if (!seen.has(l.source_listing_id)) seen.set(l.source_listing_id, l);
       console.log(`page ${page}: ${listings.length} listings (total unique ${seen.size})`);
-      if (page < PAGES) await sleep(1500);
+      if (page < pages) await sleep(1500);
     }
     if (seen.size < 30) throw new Error(`Only ${seen.size} listings parsed; refusing to expire existing data`);
 
@@ -184,10 +185,12 @@ async function main() {
       [runId, seen.size, upserted, closed.length]);
     console.log(`sync ok: fetched=${seen.size} upserted=${upserted} missed=${missed.length} closed=${closed.length}`);
 
-    if (REGEN_DEMO) await regenDemo();
+    if (regenDemo) await regenDemo();
     const counts = await sql.query(
       `select status, count(*)::int as n from public.market_listings group by status order by status`);
     console.log('market_listings:', counts.map(c => `${c.status}=${c.n}`).join(' '));
+    return {fetched: seen.size, upserted, closed: closed.length,
+            active: counts.find(c => c.status === 'active')?.n ?? 0};
   } catch (error) {
     await sql.query(
       `update public.sync_runs set finished_at = now(), status = 'failed', error = $2 where id = $1`,
@@ -226,4 +229,7 @@ async function regenDemo() {
   }
 }
 
-main().catch(error => { console.error('sync failed:', error.message); process.exit(1); });
+if (import.meta.url === `file://${process.argv[1]}`) {
+  if (!process.env.DATABASE_URL) { console.error('Set DATABASE_URL'); process.exit(1); }
+  runSync(process.env.DATABASE_URL).catch(error => { console.error('sync failed:', error.message); process.exit(1); });
+}

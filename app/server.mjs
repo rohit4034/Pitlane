@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {neon} from '@neondatabase/serverless';
+import {runSync} from '../scripts/sync-listings.mjs';
 const host='127.0.0.1',port=Number(process.env.PITLANE_APP_PORT||3080);
 const webhook=process.env.PITLANE_WEBHOOK_URL,secret=process.env.PITLANE_WEBHOOK_SECRET;
 if(!process.env.DATABASE_URL)throw new Error('Configure DATABASE_URL server environment variable');
@@ -24,6 +25,12 @@ export default async function handler(req,res){
    const rows=await sql.query("select id,stock_number,make,model,body_type,model_year,mileage_km,asking_price_aed::float8 as asking_price_aed,previous_price_aed::float8 as previous_price_aed,status,source,source_url,title,image_url,source_observed_at,first_seen_at,last_seen_at,location,regional_specs,body_type_source,updated_at from public.market_listings where status='active' and asking_price_aed>0 order by last_seen_at desc nulls last, asking_price_aed asc limit 200");
    const synced=rows.reduce((max,r)=>r.last_seen_at&&(!max||r.last_seen_at>max)?r.last_seen_at:max,null);
    return reply(res,200,{cars:rows,mode:'live_sync',synced_at:synced});
+  }
+  if(req.method==='GET'&&url.pathname==='/api/sync-listings'){
+   // Vercel Cron (daily) sends Authorization: Bearer $CRON_SECRET.
+   if(!process.env.CRON_SECRET||req.headers.authorization!==`Bearer ${process.env.CRON_SECRET}`)return reply(res,401,{error:'unauthorized'});
+   const result=await runSync(process.env.DATABASE_URL,{pages:8});
+   return reply(res,200,{ok:true,...result});
   }
   if(req.method==='GET'&&url.pathname==='/api/reports'){
    const rows=await sql.query('select request_id,normalized_preferences,shortlist,priority,reasons,advisor_brief,fetched_at,completed_at from public.enquiry_reports order by completed_at desc limit 50');
