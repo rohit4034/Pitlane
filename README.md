@@ -1,20 +1,20 @@
 # Pitlane — Task 3
 
-No video is required for Task 3. Workflow exports are in `n8n/`; database setup is in `supabase/`. The sections below include historical local-development notes.
+No video is required for Task 3. Workflow exports are in `n8n/`; database setup is in `db/` (Neon Postgres; `supabase/` is the historical original). The sections below include historical local-development notes.
 
-Pitlane turns a car enquiry into a ranked vehicle shortlist and an advisor brief. An authenticated n8n webhook fetches advertised Dubai listing snapshots through the live Supabase REST API, filters cars within budget, and saves a report before returning it. It is independent of the other assignment projects.
+Pitlane turns a car enquiry into a ranked vehicle shortlist and an advisor brief. An authenticated n8n webhook fetches advertised Dubai listing snapshots from Neon Postgres, filters cars within budget, and saves a report before returning it. It is independent of the other assignment projects.
 
 ## Current Dubai demo and hosting status
 
 Vercel UI: https://pitlane-plum.vercel.app — deployed and reachable. Production enquiry, persisted-report replay, and live NHTSA lookup were verified on 21 September 2026. Hosted n8n: https://rkportfolio.app.n8n.cloud.
 
-The active shortlist now reads `market_listings` in Supabase: 50 real YallaMotor advertised-listing snapshots observed on 20 September 2026. Prices, mileage, make/model, year, and GCC specs come from the public Dubai results page. Body categories are model-based enrichment. This is a small demonstration snapshot, not a live scraper or confirmation that a car remains available. The source blocked direct automated retrieval with a browser challenge; no bypass is implemented.
+The active shortlist now reads `market_listings` in Neon Postgres (migrated Dec 2026 after the Supabase free project paused): 50 real YallaMotor advertised-listing snapshots observed on 20 September 2026. Prices, mileage, make/model, year, and GCC specs come from the public Dubai results page. Body categories are model-based enrichment. This is a small demonstration snapshot, not a live scraper or confirmation that a car remains available. The source blocked direct automated retrieval with a browser challenge; no bypass is implemented.
 
-Apply `supabase/003_market_listings.sql`, then run `npm run import:dubai` to reproduce the idempotent import. Original synthetic inventory remains in its separate table for historical tests; the active workflow uses only the imported market table. Browse **Dubai cars** to see persisted records and source links. Evidence: `evidence/dubai-import.json`, `evidence/dubai-catalog.png`, and `evidence/dubai-shortlist.json`.
+Run `npm run seed:neon` (with `DATABASE_URL` set) to apply `db/001_schema.sql`, seed inventory, import the 50 listings and 3 demo reports; `npm run import:dubai` re-imports listings only. Original synthetic inventory remains in its separate table for historical tests; the active workflow uses only the imported market table. Browse **Dubai cars** to see persisted records and source links. Evidence: `evidence/dubai-import.json`, `evidence/dubai-catalog.png`, and `evidence/dubai-shortlist.json`.
 
-Vercel serves `app/public` and the four `api/` functions. Configure `PITLANE_SUPABASE_URL` and `PITLANE_SUPABASE_SERVICE_KEY` as server environment variables. For workflow execution, also set `PITLANE_WEBHOOK_URL` to the hosted n8n production enquiry webhook and `PITLANE_WEBHOOK_SECRET` to the matching Header Auth credential value. Never use localhost as the deployed webhook URL. The catalog works independently; an unconfigured hosted workflow returns a clear setup message.
+Vercel serves `app/public` and the four `api/` functions. Configure `DATABASE_URL` (Neon connection string) as a server environment variable. For workflow execution, also set `PITLANE_WEBHOOK_URL` to the hosted n8n production enquiry webhook and `PITLANE_WEBHOOK_SECRET` to the matching Header Auth credential value. Never use localhost as the deployed webhook URL. The catalog works independently; an unconfigured hosted workflow returns a clear setup message.
 
-On hosted n8n, import the error, enquiry, and vehicle-lookup JSON files from `n8n/`. Rebind the Supabase Custom Auth and webhook Header Auth credentials, choose the imported error workflow in settings, and publish both webhook workflows. Keep the same Supabase project so existing reports and inventory remain visible. Vercel does not host the n8n process itself.
+On hosted n8n, re-import the error and enquiry JSON files from `n8n/` (they now use Postgres nodes instead of Supabase REST). Create a Postgres credential named `Pitlane Neon` from the Neon connection details (host, database, user, password, SSL required), rebind it on the Postgres nodes plus the webhook Header Auth credential, choose the imported error workflow in settings, and publish both webhook workflows. Until this re-import is done on the hosted n8n, live enquiries still call the old paused Supabase project; catalog and saved reports already read Neon. Vercel does not host the n8n process itself.
 
 ## Advisor app
 

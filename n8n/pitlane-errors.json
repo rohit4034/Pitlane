@@ -26,35 +26,27 @@
       ]
     },
     {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into public.workflow_errors (workflow,execution_id,correlation_id,error) values ($1,$2,$3,$4)",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow, $json.execution_id, $json.correlation_id, $json.error] }}"
+        }
+      },
       "id": "log",
-      "name": "Log - Handled Error Record",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "name": "Postgres - Log Error Record",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
       "position": [
         500,
         300
       ],
-      "parameters": {
-        "method": "POST",
-        "url": "https://irltuonabpmnvqdikuvv.supabase.co/rest/v1/workflow_errors",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpCustomAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json) }}",
-        "options": {
-          "timeout": 10000
-        }
-      },
       "credentials": {
-        "httpCustomAuth": {
-          "id": "PitlaneSupabase1",
-          "name": "Pitlane Supabase"
+        "postgres": {
+          "id": null,
+          "name": "Pitlane Neon"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 1000
+      }
     }
   ],
   "connections": {
@@ -73,7 +65,7 @@
       "main": [
         [
           {
-            "node": "Log - Handled Error Record",
+            "node": "Postgres - Log Error Record",
             "type": "main",
             "index": 0
           }

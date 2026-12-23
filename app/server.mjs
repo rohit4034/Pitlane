@@ -1,9 +1,9 @@
 import {readFile} from 'node:fs/promises';
+import {neon} from '@neondatabase/serverless';
 const host='127.0.0.1',port=Number(process.env.PITLANE_APP_PORT||3080);
-const db=process.env.PITLANE_SUPABASE_URL,key=process.env.PITLANE_SUPABASE_SERVICE_KEY;
 const webhook=process.env.PITLANE_WEBHOOK_URL,secret=process.env.PITLANE_WEBHOOK_SECRET;
-if(!db||!key)throw new Error('Configure Supabase server environment variables');
-const headers={apikey:key,Authorization:`Bearer ${key}`};
+if(!process.env.DATABASE_URL)throw new Error('Configure DATABASE_URL server environment variable');
+const sql=neon(process.env.DATABASE_URL);
 function reply(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 export default async function handler(req,res){
  try {
@@ -21,14 +21,12 @@ export default async function handler(req,res){
    const data=await upstream.json();return reply(res,upstream.status,data);
   }
   if(req.method==='GET'&&url.pathname==='/api/cars'){
-   const upstream=await fetch(db+'/rest/v1/market_listings?status=eq.advertised&asking_price_aed=gt.0&select=*&order=asking_price_aed.asc&limit=100',{headers,signal:AbortSignal.timeout(10000)});
-   if(!upstream.ok)return reply(res,503,{error:'Dubai catalog is temporarily unavailable'});
-   return reply(res,200,{cars:await upstream.json(),mode:'demo_snapshot'});
+   const rows=await sql.query("select id,stock_number,make,model,body_type,model_year,mileage_km,asking_price_aed::float8 as asking_price_aed,status,source,source_url,source_observed_at,location,regional_specs,body_type_source,updated_at from public.market_listings where status='advertised' and asking_price_aed>0 order by asking_price_aed asc limit 100");
+   return reply(res,200,{cars:rows,mode:'demo_snapshot'});
   }
   if(req.method==='GET'&&url.pathname==='/api/reports'){
-   const upstream=await fetch(db+'/rest/v1/enquiry_reports?select=*&order=completed_at.desc&limit=50',{headers,signal:AbortSignal.timeout(10000)});
-   if(!upstream.ok)return reply(res,503,{error:'Report history is temporarily unavailable'});
-   return reply(res,200,{reports:await upstream.json()});
+   const rows=await sql.query('select request_id,normalized_preferences,shortlist,priority,reasons,advisor_brief,fetched_at,completed_at from public.enquiry_reports order by completed_at desc limit 50');
+   return reply(res,200,{reports:rows});
   }
   const files={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
   if(req.method==='GET'&&files[url.pathname]){
